@@ -603,7 +603,7 @@
 <script>
   // ==================== 預設 Google Apps Script Web App URL（直接寫死設定區） ====================
   // 請將您的 GAS 部署網址（https://script.google.com/macros/s/.../exec）貼入下方引號內：
-  const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/請替換為您的GAS部署ID/exec';
+  const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxNUGLGRQlK8DdIPaxtMs3dRCngzGa70P7MIPW41ewVzfDlwWjqi2B8yS80n1NVjM4V/exec';
 
   // ==================== 預設 10 項家事清單 ====================
   const DEFAULT_TASKS = [
@@ -633,11 +633,23 @@
     return u === 'soma' || d === 'soma' || user.role === '系統管理員';
   }
 
+  function normalizeGasUrl(raw) {
+    return String(raw || '').replace(/[\s\u200B-\u200D\uFEFF]/g, '').trim();
+  }
+
+  function isValidGasUrl(url) {
+    return /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec(\?.*)?$/i.test(url);
+  }
+
   function getGasUrl() {
-    const saved = localStorage.getItem('chore_gas_url');
-    if (saved) return saved;
-    if (DEFAULT_GAS_URL && !DEFAULT_GAS_URL.includes('請替換為您的GAS部署ID')) {
-      return DEFAULT_GAS_URL;
+    const saved = normalizeGasUrl(localStorage.getItem('chore_gas_url'));
+    if (saved && isValidGasUrl(saved)) return saved;
+    if (saved && !isValidGasUrl(saved)) {
+      localStorage.removeItem('chore_gas_url');
+    }
+    const defUrl = normalizeGasUrl(DEFAULT_GAS_URL);
+    if (defUrl && !defUrl.includes('請替換為您的GAS部署ID') && isValidGasUrl(defUrl)) {
+      return defUrl;
     }
     return '';
   }
@@ -733,7 +745,8 @@
   }
 
   function formatDisplayDate(dateStr) {
-    return dateStr ? dateStr.replace(/-/g, '/') : '-';
+    if (!dateStr || String(dateStr).includes('NaN')) return '-';
+    return String(dateStr).replace(/-/g, '/');
   }
 
   // ==================== 登入與註冊邏輯 ====================
@@ -1335,8 +1348,12 @@
       showToast('⛔ 權限不足：無法儲存 API 設定');
       return;
     }
-    const url = document.getElementById('gasUrlInput').value.trim();
+    const url = normalizeGasUrl(document.getElementById('gasUrlInput').value);
     if (url) {
+      if (!isValidGasUrl(url)) {
+        showToast('❌ 網址格式錯誤，請確認為 https://script.google.com/macros/s/.../exec');
+        return;
+      }
       localStorage.setItem('chore_gas_url', url);
     } else {
       localStorage.removeItem('chore_gas_url');
